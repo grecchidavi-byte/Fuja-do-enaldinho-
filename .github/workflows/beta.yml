@@ -1,0 +1,112 @@
+name: Gerar APK Beta
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Criar arquivos
+        run: |
+          mkdir -p app/src/main/assets app/src/main/res/drawable app/src/main/java/com/fuja/enaldinho
+          cat > settings.gradle <<'FIM'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "FujaDoEnaldinho"
+          include ':app'
+          FIM
+          cat > build.gradle <<'FIM'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          FIM
+          cat > app/build.gradle <<'FIM'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.fuja.enaldinho'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.fuja.enaldinho.beta'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 3
+                  versionName '1.2-beta'
+              }
+          }
+          FIM
+          cat > app/src/main/AndroidManifest.xml <<'FIM'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:icon="@drawable/icone" android:label="Enaldinho Beta">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          FIM
+          cat > app/src/main/java/com/fuja/enaldinho/MainActivity.java <<'FIM'
+          package com.fuja.enaldinho;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  WebView web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.loadUrl("file:///android_asset/index.html");
+                  setContentView(web);
+              }
+          }
+          FIM
+          cat > app/src/main/res/drawable/icone.xml <<'FIM'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#141432" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#fa5252" android:pathData="M54,14a40,40 0,1 0,0.1 0z"/>
+              <path android:fillColor="#ffffff" android:pathData="M39,39a10,10 0,1 0,0.1 0zM69,39a10,10 0,1 0,0.1 0z"/>
+              <path android:fillColor="#000000" android:pathData="M39,44a5,5 0,1 0,0.1 0zM69,44a5,5 0,1 0,0.1 0zM24,30l24,9l-2,6l-24,-9zM84,30l-24,9l2,6l24,-9zM36,72h36v7h-36z"/>
+          </vector>
+          FIM
+          cat > app/src/main/assets/index.html <<'FIM'
+          <!doctype html>
+          <html lang="pt-BR">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+          <style>
+          html,body{margin:0;height:100%;overflow:hidden;background:#141432}
+          canvas{display:block;touch-action:none}
+          </style>
+          </head>
+          <body>
+          <canvas id="c"></canvas>
+          <script>
+          const c=document.getElementById('c'),x=c.getContext('2d'),A=900;
+          const LOJA={picareta:['Picareta',5,'quebra uma caixa perto'],espada:['Espada',10,'joga o Enaldinho longe'],tnt:['TNT',3,'explode caixas e atordoa']};
+          let carteira=20,inv={picareta:0,espada:0,tnt:0},espera={},botoes=[],bomba=null,boom=null,golpe=0,fase=1,turbo=0,escudo=0,item=null,arvores=[],W,H,F,p,e,m,gelo,caixas,dedo=null,dir={x:0,z:0},pontos=0,recorde=0,tempo=0,frio=0,prox=7,estado='inicio',antes=0,fim=0,au;
+          try{recorde=+localStorage.getItem('recorde')||0}catch(_){}
+          try{const s=JSON.parse(localStorage.getItem('loja'));if(s){carteira=s.c;inv=s.i}}catch(_){}
+          function salvar(){try{localStorage.setItem('loja',JSON.stringify({c:carteira,i:inv}))}catch(_){}}
+          function botao(t,bx,by,bw,bh,cor,acao){x.fillStyle=cor;x.fillRect(bx,by,bw,bh);x.fillStyle='#fff';x.font='bold 15px system-ui';x.textAlign='center';x.fillText(t,bx+bw/2,by+bh/2+5);botoes.push({x:bx,y:by,w:bw,h:bh,acao})}
+          function comprar(k){const preco=LOJA[k][1];if(carteira<preco||(k!=='tnt'&&inv[k]))return som(150,.2);carteira-=preco;inv[k]++;salvar();som(990,.2,'triangle')}
+          function usar(k){
+            if(!inv[k]||espera[k]>0)return;
+            if(k==='picareta'){const i=caixas.findIndex(q=>dist(p,q)<140);if(i<0)return;caixas.splice(i,1);espera[k]=4;som(200,.2)}
+            if(k==='espada'){golpe=.25;espera[k]=8;som(700,.2,'sawtooth');const d=dist(e,p)||1;if(d<230){e.x=limite(p.x+(e.x-p.x)/d*500);e.z=limite(p.z+(e.z-p.z)/d*500);frio=Math.max(frio,2)}}
+            if(k==='tnt'&&!bomba){inv.tnt--;salvar();bomba={x:p.x,z:p.z,t:1.5};espera[k]=3}}
+          function ajustar(){W=c.width=innerWidth;H=c.height=innerHeight;F=W*1.15}
+          addEventListener('resize',ajustar);ajustar();
+          const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+          const limite=v=>Math.max(-A,Math.min(A,v));
+          function sorteio(){let o;do{o={x:(Math.random()*2-1)*(A-40),z:(Math.random()*2-1)*(A-40)}}while(caixas.some(k=>dist(o,k)<90));return o}
+          function som(f,d,t){if(!au)return;const o=au.createOscillator(),g=au.createGain(),n=au.currentTime;o.type=t||'square';o.frequency.value=f;g.gain.setValueAtTime(.1,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(au.destination);o.start(n);o.stop(n+d)}
+          function comecar(){
+            caixas=[[-220,150],[200,230],[0,-180],[-350,-260],[330,-80],[-120,420],[390,390],[120,-430]].map(a=>({x:a[0],z:a[1]}));
+            arvores=[];for(let i=-A;i<=A;i+=225)arvores.push({x:i,z:A+60},{x:-A-60,z:i},{x:A+60,z:i});
+            fase=1;turbo=0;escudo=0;item=null;es
