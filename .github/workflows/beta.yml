@@ -1,0 +1,231 @@
+name: Gerar APK Beta
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Criar arquivos
+        run: |
+          mkdir -p app/src/main/assets app/src/main/res/drawable app/src/main/java/com/fuja/enaldinho
+          cat > settings.gradle <<'FIM'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "FujaDoEnaldinho"
+          include ':app'
+          FIM
+          cat > build.gradle <<'FIM'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          FIM
+          cat > app/build.gradle <<'FIM'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.fuja.enaldinho'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.fuja.enaldinho.beta'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 3
+                  versionName '1.2-beta'
+              }
+          }
+          FIM
+          cat > app/src/main/AndroidManifest.xml <<'FIM'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:icon="@drawable/icone" android:label="Enaldinho Beta">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          FIM
+          cat > app/src/main/java/com/fuja/enaldinho/MainActivity.java <<'FIM'
+          package com.fuja.enaldinho;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  WebView web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.loadUrl("file:///android_asset/index.html");
+                  setContentView(web);
+              }
+          }
+          FIM
+          cat > app/src/main/res/drawable/icone.xml <<'FIM'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#141432" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#fa5252" android:pathData="M54,14a40,40 0,1 0,0.1 0z"/>
+              <path android:fillColor="#ffffff" android:pathData="M39,39a10,10 0,1 0,0.1 0zM69,39a10,10 0,1 0,0.1 0z"/>
+              <path android:fillColor="#000000" android:pathData="M39,44a5,5 0,1 0,0.1 0zM69,44a5,5 0,1 0,0.1 0zM24,30l24,9l-2,6l-24,-9zM84,30l-24,9l2,6l24,-9zM36,72h36v7h-36z"/>
+          </vector>
+          FIM
+          cat > app/src/main/assets/index.html <<'FIM'
+          <!doctype html>
+          <html lang="pt-BR">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+          <style>
+          html,body{margin:0;height:100%;overflow:hidden;background:#141432}
+          canvas{display:block;touch-action:none}
+          </style>
+          </head>
+          <body>
+          <canvas id="c"></canvas>
+          <script>
+          const c=document.getElementById('c'),x=c.getContext('2d'),A=900;
+          const LOJA={picareta:['Picareta',5,'quebra uma caixa perto'],espada:['Espada',10,'joga o Enaldinho longe'],tnt:['TNT',3,'explode caixas e atordoa']};
+          let carteira=20,inv={picareta:0,espada:0,tnt:0},espera={},botoes=[],bomba=null,boom=null,golpe=0,fase=1,turbo=0,escudo=0,item=null,arvores=[],W,H,F,p,e,m,gelo,caixas,dedo=null,dir={x:0,z:0},pontos=0,recorde=0,tempo=0,frio=0,prox=7,estado='inicio',antes=0,fim=0,au;
+          try{recorde=+localStorage.getItem('recorde')||0}catch(_){}
+          try{const s=JSON.parse(localStorage.getItem('loja'));if(s){carteira=s.c;inv=s.i}}catch(_){}
+          function salvar(){try{localStorage.setItem('loja',JSON.stringify({c:carteira,i:inv}))}catch(_){}}
+          function botao(t,bx,by,bw,bh,cor,acao){x.fillStyle=cor;x.fillRect(bx,by,bw,bh);x.fillStyle='#fff';x.font='bold 15px system-ui';x.textAlign='center';x.fillText(t,bx+bw/2,by+bh/2+5);botoes.push({x:bx,y:by,w:bw,h:bh,acao})}
+          function comprar(k){const preco=LOJA[k][1];if(carteira<preco||(k!=='tnt'&&inv[k]))return som(150,.2);carteira-=preco;inv[k]++;salvar();som(990,.2,'triangle')}
+          function usar(k){
+            if(!inv[k]||espera[k]>0)return;
+            if(k==='picareta'){const i=caixas.findIndex(q=>dist(p,q)<140);if(i<0)return;caixas.splice(i,1);espera[k]=4;som(200,.2)}
+            if(k==='espada'){golpe=.25;espera[k]=8;som(700,.2,'sawtooth');const d=dist(e,p)||1;if(d<230){e.x=limite(p.x+(e.x-p.x)/d*500);e.z=limite(p.z+(e.z-p.z)/d*500);frio=Math.max(frio,2)}}
+            if(k==='tnt'&&!bomba){inv.tnt--;salvar();bomba={x:p.x,z:p.z,t:1.5};espera[k]=3}}
+          function ajustar(){W=c.width=innerWidth;H=c.height=innerHeight;F=W*1.15}
+          addEventListener('resize',ajustar);ajustar();
+          const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+          const limite=v=>Math.max(-A,Math.min(A,v));
+          function sorteio(){let o;do{o={x:(Math.random()*2-1)*(A-40),z:(Math.random()*2-1)*(A-40)}}while(caixas.some(k=>dist(o,k)<90));return o}
+          function som(f,d,t){if(!au)return;const o=au.createOscillator(),g=au.createGain(),n=au.currentTime;o.type=t||'square';o.frequency.value=f;g.gain.setValueAtTime(.1,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(au.destination);o.start(n);o.stop(n+d)}
+          function comecar(){
+            caixas=[[-220,150],[200,230],[0,-180],[-350,-260],[330,-80],[-120,420],[390,390],[120,-430]].map(a=>({x:a[0],z:a[1]}));
+            arvores=[];for(let i=-A;i<=A;i+=225)arvores.push({x:i,z:A+60},{x:-A-60,z:i},{x:A+60,z:i});
+            fase=1;turbo=0;escudo=0;item=null;espera={};bomba=null;boom=null;golpe=0;
+            p={x:0,z:0};e={x:0,z:480};m=sorteio();gelo=null;pontos=0;tempo=0;frio=0;prox=7;dir={x:0,z:0};estado='jogo'}
+          c.addEventListener('pointerdown',v=>{
+            try{au=au||new AudioContext();au.resume()}catch(_){}
+            const b=botoes.find(b=>v.clientX>=b.x&&v.clientX<=b.x+b.w&&v.clientY>=b.y&&v.clientY<=b.y+b.h);
+            if(b)return b.acao();
+            if(estado==='loja')return;
+            if(estado!=='jogo'){if(performance.now()-fim<700)return;comecar()}
+            dedo={x:v.clientX,y:v.clientY,id:v.pointerId}});
+          c.addEventListener('pointermove',v=>{
+            if(!dedo||v.pointerId!==dedo.id)return;
+            const dx=v.clientX-dedo.x,dy=v.clientY-dedo.y,n=Math.hypot(dx,dy);
+            if(n>8)dir={x:dx/n,z:-dy/n}});
+          const soltar=v=>{if(v&&dedo&&v.pointerId!==dedo.id)return;dedo=null;dir={x:0,z:0}};
+          c.addEventListener('pointerup',soltar);c.addEventListener('pointercancel',soltar);
+          function bater(o,r){
+            o.x=limite(o.x);o.z=limite(o.z);
+            for(const k of caixas){const dx=o.x-k.x,dz=o.z-k.z,n=Math.hypot(dx,dz)||1,min=r+38;
+              if(n<min){o.x=k.x+dx/n*min-dz/n*2;o.z=k.z+dz/n*min+dx/n*2}}}
+          function ver(X,Y,Z){
+            const d=Z-p.z+430;if(d<60)return null;
+            const s=F/d;return{x:W/2+(X-p.x)*s,y:H*.22+(340-Y)*s,s}}
+          function face(pts,cor){
+            const q=pts.map(a=>ver(a[0],a[1],a[2]));if(q.some(v=>!v))return;
+            x.fillStyle=cor;x.beginPath();q.forEach((v,i)=>i?x.lineTo(v.x,v.y):x.moveTo(v.x,v.y));x.closePath();x.fill()}
+          function circulo(a,b,r,cor){x.fillStyle=cor;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+          function esfera(X,Y,Z,r,cor){
+            const v=ver(X,Y,Z);if(!v)return;const R=r*v.s,g=x.createRadialGradient(v.x-R*.35,v.y-R*.35,R*.1,v.x,v.y,R);
+            g.addColorStop(0,'#fff');g.addColorStop(.3,cor);g.addColorStop(1,'#111');circulo(v.x,v.y,R,g)}
+          function sombra(o,r){const v=ver(o.x,0,o.z);if(!v)return;x.fillStyle='#0006';x.beginPath();x.ellipse(v.x,v.y,r*v.s,r*v.s*.4,0,0,7);x.fill()}
+          function membro(a,b,c2,d,e2,f,cor){const u=ver(a,b,c2),v=ver(d,e2,f);if(!u||!v)return;x.strokeStyle=cor;x.lineCap='round';x.lineWidth=11*u.s;x.beginPath();x.moveTo(u.x,u.y);x.lineTo(v.x,v.y);x.stroke()}
+          function arvore(a){sombra(a,45);membro(a.x,0,a.z,a.x,70,a.z,'#7a4a1e');esfera(a.x,110,a.z,52,'#2b8a3e')}
+          function boneco(o,cor,bravo){
+            sombra(o,34);const passo=Math.sin(tempo*12)*12;
+            for(const l of [-1,1]){membro(o.x+l*12,30,o.z,o.x+l*13,0,o.z+l*passo,'#343a40');membro(o.x+l*20,52,o.z,o.x+l*36,30,o.z-l*passo,cor)}
+            esfera(o.x,40,o.z,24,cor);esfera(o.x,76,o.z,20,'#ffd8a8');
+            const v=ver(o.x,76,o.z-22);if(!v||!bravo)return;const s=v.s;
+            for(const l of [-1,1]){circulo(v.x+l*8*s,v.y,6*s,'#fff');circulo(v.x+l*8*s,v.y+s,3*s,'#000');
+              x.strokeStyle='#000';x.lineWidth=3*s;x.beginPath();x.moveTo(v.x+l*16*s,v.y-11*s);x.lineTo(v.x+l*3*s,v.y-5*s);x.stroke()}
+            x.fillStyle='#fff';x.font='bold 13px system-ui';x.textAlign='center';x.fillText('Enaldinho',v.x,v.y-30*s)}
+          function caixa(k){
+            const a=k.x-34,b=k.x+34,n=k.z-34,f=k.z+34,h=68;
+            if(a>p.x)face([[a,0,n],[a,0,f],[a,h,f],[a,h,n]],'#7a4a1e');
+            if(b<p.x)face([[b,0,n],[b,0,f],[b,h,f],[b,h,n]],'#7a4a1e');
+            face([[a,0,n],[b,0,n],[b,h,n],[a,h,n]],'#a9682c');
+            face([[a,h,n],[b,h,n],[b,h,f],[a,h,f]],'#d08a45')}
+          function texto(t,y,s,cor){x.fillStyle=cor||'#fff';x.font=`bold ${s}px system-ui`;x.textAlign='center';x.fillText(t,W/2,y)}
+          function quadro(agora){
+            const dt=Math.min((agora-antes)/1000,.05);antes=agora;
+            if(estado==='jogo'){
+              tempo+=dt;frio-=dt;
+              turbo-=dt;escudo-=dt;const vel=turbo>0?420:260;p.x+=dir.x*vel*dt;p.z+=dir.z*vel*dt;bater(p,26);
+              if(frio<=0){const n=dist(e,p)||1,v=(100+fase*20+tempo)*dt;e.x+=(p.x-e.x)/n*v;e.z+=(p.z-e.z)/n*v;bater(e,30)}
+              for(const k in espera)espera[k]-=dt;golpe-=dt;
+              if(boom&&(boom.t-=dt)<=0)boom=null;
+              if(bomba&&(bomba.t-=dt)<=0){caixas=caixas.filter(q=>dist(q,bomba)>220);if(dist(e,bomba)<260)frio=Math.max(frio,4);boom={x:bomba.x,z:bomba.z,t:.4};bomba=null;som(60,.8,'sawtooth')}
+              if(dist(p,m)<50){carteira++;salvar();pontos++;m=sorteio();som(880,.15);if(pontos%5===0){fase++;som(1320,.4,'triangle');const d=dist(e,p)||1;e.x=limite(p.x+(e.x-p.x)/d*600);e.z=limite(p.z+(e.z-p.z)/d*600);frio=1.5}}
+              if(!item&&Math.floor(tempo)%9===5)item={...sorteio(),tipo:Math.random()<.5?'turbo':'escudo'};
+              if(item&&dist(p,item)<55){if(item.tipo==='turbo')turbo=4;else escudo=5;item=null;som(520,.4,'triangle')}
+              if(!gelo&&tempo>prox)gelo=sorteio();
+              if(gelo&&dist(p,gelo)<55){gelo=null;frio=3;prox=tempo+10;som(330,.6,'sine')}
+              if(escudo<=0&&dist(p,e)<54){estado='fim';fim=agora;soltar();som(110,.7,'sawtooth');
+                if(pontos>recorde){recorde=pontos;try{localStorage.setItem('recorde',recorde)}catch(_){}}}
+            }
+            x.fillStyle='#141432';x.fillRect(0,0,W,H);botoes=[];
+            if(estado==='jogo'||estado==='fim'){
+              for(let i=-9;i<9;i++)for(let j=-9;j<9;j++){
+                const a=i*100,b=j*100;face([[a,0,b],[a+100,0,b],[a+100,0,b+100],[a,0,b+100]],(i+j)&1?'#2f9e44':'#37b24d')}
+              const coisas=[[p.z,()=>boneco(p,'#4dabf7')],[e.z,()=>boneco(e,frio>0?'#99e9f2':'#fa5252',true)],
+                [m.z,()=>{sombra(m,16);esfera(m.x,30,m.z,18,'#fcc419')}]];
+              if(gelo)coisas.push([gelo.z,()=>{sombra(gelo,20);esfera(gelo.x,35,gelo.z,23,'#66d9e8')}]);
+              for(const a of arvores)coisas.push([a.z,()=>arvore(a)]);
+              if(item)coisas.push([item.z,()=>{sombra(item,20);esfera(item.x,35,item.z,23,item.tipo==='turbo'?'#be4bdb':'#e9ecef')}]);
+              if(escudo>0)coisas.push([p.z-1,()=>{const v=ver(p.x,45,p.z);x.strokeStyle='#fff';x.lineWidth=4;x.beginPath();x.arc(v.x,v.y,62*v.s,0,7);x.stroke()}]);
+              if(bomba)coisas.push([bomba.z,()=>{sombra(bomba,30);esfera(bomba.x,28,bomba.z,28,'#e03131');const v=ver(bomba.x,28,bomba.z);if(v){x.fillStyle='#fff';x.font='bold 13px system-ui';x.textAlign='center';x.fillText('TNT',v.x,v.y+5)}}]);
+              for(const k of caixas)coisas.push([k.z,()=>caixa(k)]);
+              coisas.sort((a,b)=>b[0]-a[0]).forEach(o=>o[1]());
+              if(boom){const v=ver(boom.x,40,boom.z);if(v)circulo(v.x,v.y,(.5-boom.t)*500*v.s,'#ffa94daa')}
+              if(golpe>0){const v=ver(p.x,45,p.z);x.strokeStyle='#e9ecef';x.lineWidth=8;x.beginPath();x.arc(v.x,v.y,80*v.s,golpe*25,golpe*25+4);x.stroke()}
+              for(const [o,cor] of [[m,'#fcc419'],[e,'#fa5252']]){
+                const v=ver(o.x,30,o.z);
+                if(!v||v.x<0||v.x>W||v.y>H){const a=Math.atan2(p.z-o.z,o.x-p.x);circulo(W/2+Math.cos(a)*(W/2-20),H/2+Math.sin(a)*(H/2-70),10,cor)}}
+              texto(`Moedas: ${pontos}   Recorde: ${recorde}`,44,18);texto(`Fase ${fase}`,70,18,'#ffd43b');
+              if(estado==='jogo'){const meus=Object.keys(LOJA).filter(k=>inv[k]),bw=(W-40)/3;
+                meus.forEach((k,i)=>botao(LOJA[k][0]+(k==='tnt'?' x'+inv[k]:''),10+i*(bw+10),H-80,bw,56,espera[k]>0?'#495057':'#7048e8',()=>usar(k)))}
+            }
+            if(estado==='inicio'){
+              texto('FUJA DO',H*.3,40);texto('ENALDINHO 3D',H*.3+46,36,'#fa5252');
+              texto('Arraste o dedo para andar',H*.52,18);texto('Amarelo é moeda, azul congela',H*.52+30,18);texto('Roxo é turbo, branco é escudo',H*.52+56,18);
+              texto('Toque para começar',H*.7,22,'#ffd43b');botao('LOJA',W/2-80,H*.76,160,50,'#7048e8',()=>estado='loja');texto('Versão 1.2 BETA · Jogo de fã, não oficial',H-24,13,'#aaa');
+            }
+            if(estado==='fim'){
+              x.fillStyle='#000a';x.fillRect(0,0,W,H);
+              texto('PEGOU VOCÊ!',H*.45,36,'#fa5252');texto(`Moedas: ${pontos}`,H*.45+40,22);texto('Toque para jogar de novo',H*.6,20,'#ffd43b');botao('LOJA',W/2-80,H*.68,160,50,'#7048e8',()=>estado='loja');
+            }
+            if(estado==='loja'){
+              texto('LOJA',70,36,'#ffd43b');texto(`Suas moedas: ${carteira}`,110,18);
+              Object.entries(LOJA).forEach(([k,v],i)=>{const y=145+i*105,tem=k!=='tnt'&&inv[k];
+                botao(tem?v[0]+' (comprado)':`${v[0]}${k==='tnt'?' x'+inv[k]:''} · ${v[1]} moedas`,20,y,W-40,56,tem?'#2b8a3e':carteira>=v[1]?'#7048e8':'#495057',()=>comprar(k));
+                texto(v[2],y+80,15,'#adb5bd')});
+              botao('VOLTAR',W/2-80,H-90,160,50,'#e8590c',()=>{estado='inicio';fim=performance.now()})}
+            requestAnimationFrame(quadro);
+          }
+          requestAnimationFrame(quadro);
+          </script>
+          </body>
+          </html>
+          FIM
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuja-do-enaldinho-beta
+          path: app/build/outputs/apk/debug/app-debug.apk
