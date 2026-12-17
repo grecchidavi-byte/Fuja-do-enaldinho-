@@ -1,0 +1,145 @@
+name: Gerar APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Criar arquivos
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/com/fuja/enaldinho
+          cat > settings.gradle <<'FIM'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "FujaDoEnaldinho"
+          include ':app'
+          FIM
+          cat > build.gradle <<'FIM'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          FIM
+          cat > app/build.gradle <<'FIM'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.fuja.enaldinho'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.fuja.enaldinho'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          FIM
+          cat > app/src/main/AndroidManifest.xml <<'FIM'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="Fuja do Enaldinho">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          FIM
+          cat > app/src/main/java/com/fuja/enaldinho/MainActivity.java <<'FIM'
+          package com.fuja.enaldinho;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  WebView web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.loadUrl("file:///android_asset/index.html");
+                  setContentView(web);
+              }
+          }
+          FIM
+          cat > app/src/main/assets/index.html <<'FIM'
+          <!doctype html>
+          <html lang="pt-BR">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+          <title>Fuja do Enaldinho</title>
+          <style>
+          html,body{margin:0;height:100%;overflow:hidden;background:#141432;font-family:system-ui,sans-serif}
+          canvas{display:block;touch-action:none}
+          </style>
+          </head>
+          <body>
+          <canvas id="c"></canvas>
+          <script>
+          const c=document.getElementById('c'),x=c.getContext('2d');
+          let W,H,p,e,m,alvo,pontos,recorde=0,estado='inicio',antes=0,tempo=0,fim=0;
+          try{recorde=+localStorage.getItem('recorde')||0}catch(_){}
+          function ajustar(){W=c.width=innerWidth;H=c.height=innerHeight}
+          addEventListener('resize',ajustar);ajustar();
+          function moeda(){m={x:30+Math.random()*(W-60),y:90+Math.random()*(H-120)}}
+          function comecar(){p={x:W/2,y:H*.75};e={x:W/2,y:H*.15};alvo={...p};pontos=0;tempo=0;moeda();estado='jogo'}
+          function toque(ev){alvo={x:ev.clientX,y:ev.clientY}}
+          c.addEventListener('pointerdown',ev=>{
+            if(estado!=='jogo'){if(performance.now()-fim<600)return;comecar()}
+            toque(ev)});
+          c.addEventListener('pointermove',ev=>{if(estado==='jogo')toque(ev)});
+          function andar(o,d,v){const dx=d.x-o.x,dy=d.y-o.y,n=Math.hypot(dx,dy);if(n<=v){o.x=d.x;o.y=d.y}else{o.x+=dx/n*v;o.y+=dy/n*v}}
+          const perto=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
+          function bola(o,r,cor){x.fillStyle=cor;x.beginPath();x.arc(o.x,o.y,r,0,7);x.fill()}
+          function olhos(o,bravo){
+            for(const s of [-1,1]){bola({x:o.x+s*8,y:o.y-4},6,'#fff');bola({x:o.x+s*8,y:o.y-3},3,'#000')}
+            if(bravo){x.strokeStyle='#000';x.lineWidth=3;x.beginPath();x.moveTo(o.x-15,o.y-15);x.lineTo(o.x-3,o.y-10);x.moveTo(o.x+15,o.y-15);x.lineTo(o.x+3,o.y-10);x.stroke()}
+          }
+          function texto(t,y,s,cor='#fff'){x.fillStyle=cor;x.font=`bold ${s}px system-ui`;x.textAlign='center';x.fillText(t,W/2,y)}
+          function quadro(agora){
+            const dt=Math.min((agora-antes)/1000,.05);antes=agora;
+            x.clearRect(0,0,W,H);
+            if(estado==='jogo'){
+              tempo+=dt;
+              andar(p,alvo,330*dt);
+              andar(e,p,(110+tempo*4+pontos*5)*dt);
+              if(perto(p,m,34)){pontos++;moeda()}
+              if(perto(p,e,42)){estado='fim';fim=agora;if(pontos>recorde){recorde=pontos;try{localStorage.setItem('recorde',recorde)}catch(_){}}}
+            }
+            if(estado!=='inicio'){
+              bola(m,13,'#ffd43b');bola(m,7,'#fab005');
+              bola(p,20,'#40c057');olhos(p);
+              bola(e,26,'#fa5252');olhos(e,true);
+              x.fillStyle='#fff';x.font='bold 13px system-ui';x.textAlign='center';x.fillText('Enaldinho',e.x,e.y-34);
+              texto(`Moedas: ${pontos}   Recorde: ${recorde}`,40,18);
+            }
+            if(estado==='inicio'){
+              texto('FUJA DO',H*.35,40);texto('ENALDINHO',H*.35+46,40,'#fa5252');
+              texto('Arraste o dedo para fugir',H*.55,18);texto('Pegue as moedas',H*.55+28,18);
+              texto('Toque para começar',H*.7,22,'#ffd43b');texto('Jogo de fã, não oficial',H-24,13,'#aaa');
+            }
+            if(estado==='fim'){
+              texto('PEGOU VOCÊ!',H*.45,36,'#fa5252');texto(`Moedas: ${pontos}`,H*.45+40,22);
+              texto('Toque para jogar de novo',H*.6,20,'#ffd43b');
+            }
+            requestAnimationFrame(quadro);
+          }
+          requestAnimationFrame(quadro);
+          </script>
+          </body>
+          </html>
+          FIM
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuja-do-enaldinho-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
